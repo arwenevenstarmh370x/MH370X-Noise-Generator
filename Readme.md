@@ -5,7 +5,7 @@
 Claims attributing the low-frequency mottled gray background grain in compressed 2014 FLIR footage exclusively to an Adobe After Effects procedural noise pipeline (`Add Grain`) rely on unverified reverse-engineered binary wrappers, convoluted tiling tricks, and post-hoc spatial filter fitting.
 
 ### The Short Version (For Everyone)
-* **This noise is ordinary, not "Adobe-exclusive."** You do not need After Effects or a reverse-engineered plug-in to get dark, blotchy gray background spots. Ordinary textbook random noise from 1992—or even the video's own compressed background after a simple blur—produces the exact same kind of mottled texture.
+* **This noise is ordinary, not "Adobe-exclusive."** You do not need After Effects or a reverse-engineered plug-in to get dark, blotchy gray background spots. Ordinary textbook random noise from 1992—or even the video's own compressed background after a simple blur—produces the exact same kind of mottled texture. Furthermore, the `Add Grain` engine itself originated as a third-party plug-in (*Grain Surgery*) that ran in Final Cut Pro, Avid, Commotion, and Quantel systems—not exclusively Adobe software.
 * **Raw noise generators don't make blotches.** Both our clean 1992 script and the reverse-engineered `mw_addgrain_noise.py` script only output fine, salt-and-pepper *white noise* (uncorrelated single pixels). To turn that static into 35–50 pixel dark blotches, you have to heavily blur it afterward.
 * **Compression blocks explain the real footage.** H.264 video compression turns subtle background grain into faint $8\times8$ squares. A simple blur melts those squares directly into the rounded dark shapes seen in the comparison frame.
 * **Why `mw_addgrain_noise.py` looks similar:** Under the hood, it runs the exact same 1992 *Numerical Recipes* `ran2` + polar Box-Muller math—just wrapped in complicated 32-pixel restarts, bit-shifting, and strip-swapping. Once you apply the heavy blur needed to make blotches, all that extra "magic" averages out, leaving ordinary band-limited Gaussian noise that looks like any other blurred random field.
@@ -20,7 +20,7 @@ Using **strictly pre-2020 published scientific literature** (1962–2004) with z
 
 ## 2. Why `mw_addgrain_noise.py` Isn't Proof of Adobe
 
-When someone points to `mw_addgrain_noise.py` as proof that the 2014 FLIR video came from Adobe After Effects, it can sound convincing because the code looks intricate and low-level. In reality, three things are happening:
+When someone points to `mw_addgrain_noise.py` as proof that the 2014 FLIR video came from Adobe After Effects, it can sound convincing because the code looks intricate and low-level. In reality, four things are happening:
 
 ### 2.1 Same Textbook Core, Wrapped in Extra Complexity
 Despite being presented as a unique After Effects fingerprint, `mw_addgrain_noise.py` uses the **exact same 1992 textbook generator** (`ran2` dual-LCG with a 32-slot Bays-Durham shuffle + Marsaglia polar Box-Muller) as the clean baseline in this repository. What makes it look "special" is the extra wrapper around it:
@@ -37,6 +37,31 @@ Once any white noise field is heavily blurred with a wide spatial bandpass kerne
 
 ### 2.3 Correlation Is Not Provenance
 Seeing blotchy gray noise that looks like blurred `Add Grain` only proves that the video contains low-frequency, band-limited luminance noise—a pattern produced by countless camera sensors, compression codecs, and standard 1992 math routines alike. It does **not** uniquely prove After Effects was used.
+
+### 2.4 Non-Adobe Software Provenance: Visual Infinity's *Grain Surgery* Across Platforms
+Even if an analyst establishes an exact coordinate-lattice match to the `Add Grain` algorithm, **`Add Grain` is not exclusive to Adobe After Effects.** Independent developer **Visual Infinity** created the engine in 2001 as the grain-synthesis module of its commercial ***Grain Surgery* / *Grain Surgery 2*** plug-in suite, which ran directly inside multiple non-Adobe editing, VFX, and broadcast finishing platforms before and alongside Adobe's 2004 integration into After Effects 6.5:
+
+* **Apple Final Cut Pro (v2–7)**
+  * **What the software does:** Mac timeline non-linear video editor (NLE) widely used to cut and finish broadcast, documentary, and film footage.
+  * **What the plug-in does in it:** Runs directly as a timeline video filter to add synthetic grain (`Add Grain`), strip camera noise (`Remove Grain`), or sample noise profiles from one clip and apply them to another (`Match Grain`).
+* **Avid Xpress DV**
+  * **What the software does:** Avid's desktop non-linear video editing system for broadcast and DV post-production.
+  * **What the plug-in does in it:** Applies the same `Add Grain`, `Remove Grain`, and `Match Grain` filters directly to clips on an Avid timeline without exporting to Adobe software.
+* **Pinnacle Commotion (v4.1+)**
+  * **What the software does:** Frame-by-frame VFX paint, rotoscoping, wire/object removal, and motion-tracking software.
+  * **What the plug-in does in it:** Re-grains painted or retouched regions (`Add Grain` / `Match Grain`) so clone-brush and object-removal patches blend seamlessly into surrounding video frames.
+* **Quantel (`generationQ`, `eQ`, `iQ`)**
+  * **What the software does:** Dedicated hardware/software broadcast finishing, conforming, and color-grading suites used by post-production houses and television networks.
+  * **What the plug-in does in it:** Imagineer Systems licensed Visual Infinity's engine to ship *Grain Surgery* (2003) and *Grain Surgery 2* (2005) natively across Quantel systems, giving operators the identical three-tool grain suite (`Remove`, `Add`, `Match`) during final broadcast finishing.
+* **Other Compatible Non-After Effects Hosts**
+  * **Imagineer Systems `mokey` & `monet`:** Standalone VFX software for planar tracking, clean-plate object removal (`mokey`), and insert compositing (`monet`) that embedded a licensed *Grain Surgery* engine directly to restore matching grain over modified regions.
+  * **Adobe Premiere (6.5 / Pro):** Timeline video editor (distinct from After Effects compositing) that ran *Grain Surgery 2* directly on video tracks.
+  * **`.aex`-Compatible Third-Party Compositors (`Boris RED`, `Autodesk Combustion`, `eyeon Digital Fusion`):** Non-Adobe compositors built to host third-party `.aex` video plug-ins loaded *Grain Surgery* binaries directly (subject to host wrapper version).
+  * **`.8bf` Still-Image Editors (`Photoshop`, `PaintShop Pro`, `GIMP` via `pspi`):** Ran the still-image edition of *Grain Surgery 2* on individual frames.
+
+**Direct Provenance Takeaway:**
+1. Matching the `Add Grain` noise lattice identifies **Visual Infinity's *Grain Surgery* algorithm**—an engine available across Final Cut Pro, Avid Xpress DV, Commotion, Quantel, and `mokey`, not exclusively Adobe After Effects.
+2. In every one of those programs, `Add Grain` is a flat 2D finishing filter applied over existing footage (to unify edits, reduce banding/compression artifacts, or re-grain retouched/stabilized clips), not a 3D/CGI scene generator.
 
 ---
 
@@ -272,5 +297,5 @@ if __name__ == "__main__":
 5. **Press, W. H., Teukolsky, S. A., Vetterling, W. T., & Flannery, B. P. (1992).** *Numerical Recipes in C: The Art of Scientific Computing* (2nd Edition). Cambridge University Press.
    - **Section 7.1 ("Uniform Deviates", pp. 282–283):** `ran2(long *idum)` combining L'Ecuyer (1988) with Bays-Durham (1976) via Schrage's overflow-safe integer division (`IQ1 = 53668, IR1 = 12211, IQ2 = 52774, IR2 = 3791`).
    - **Section 7.2 ("Transformation Method: Exponential and Normal Deviates", pp. 289–290):** `gasdev(long *idum)` polar normal deviate routine.
-6. **Visual Infinity / Adobe Systems Incorporated (2001–2004).** *Visual Infinity Grain Surgery 2 Manual* (2001) and *Adobe After Effects 6.5 User Guide* (2004, "Noise & Grain Effects: Add Grain, Match Grain, Remove Grain"). Documents the historical licensing of Visual Infinity's *Grain Surgery* technology into After Effects 6.5 in May 2004—ten years prior to 2014.
+6. **Visual Infinity / Imagineer Systems / Adobe Systems Incorporated (2001–2005).** *Visual Infinity Grain Surgery 2 Documentation* (2001–2003, listing host support for Final Cut Pro 2+, Avid Xpress DV, Pinnacle Commotion 4.1+, Adobe Premiere, and After Effects), *Imagineer Systems Grain Surgery for Quantel / mokey Documentation* (2003–2005), and *Adobe After Effects 6.5 User Guide* (2004, "Noise & Grain Effects: Add Grain, Match Grain, Remove Grain").
 7. **Telea, A. (2004).** *"An Image Inpainting Technique Based on the Fast Marching Method."* *Journal of Graphics Tools*, 9(1), 23–34. (Algorithm underlying `cv2.INPAINT_TELEA` used to reconstruct background luminance beneath masked foreground pixels).
