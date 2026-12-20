@@ -2,8 +2,15 @@
 
 ## 1. Summary
 
-False Claims attributing the low-frequency mottled background grain in compressed 2014 FLIR footage exclusively to a Adobe After Effects procedural noise pipeline rely on performative mental gymnastics, unverified reverse-engineered binary wrappers and post-hoc spatial filter fitting.
+Claims attributing the low-frequency mottled gray background grain in compressed 2014 FLIR footage exclusively to an Adobe After Effects procedural noise pipeline (`Add Grain`) rely on unverified reverse-engineered binary wrappers, convoluted tiling tricks, and post-hoc spatial filter fitting.
 
+### The Short Version (For Everyone)
+* **This noise is ordinary, not "Adobe-exclusive."** You do not need After Effects or a reverse-engineered plug-in to get dark, blotchy gray background spots. Ordinary textbook random noise from 1992—or even the video's own compressed background after a simple blur—produces the exact same kind of mottled texture.
+* **Raw noise generators don't make blotches.** Both our clean 1992 script and the reverse-engineered `mw_addgrain_noise.py` script only output fine, salt-and-pepper *white noise* (uncorrelated single pixels). To turn that static into 35–50 pixel dark blotches, you have to heavily blur it afterward.
+* **Compression blocks explain the real footage.** H.264 video compression turns subtle background grain into faint $8\times8$ squares. A simple blur melts those squares directly into the rounded dark shapes seen in the comparison frame.
+* **Why `mw_addgrain_noise.py` looks similar:** Under the hood, it runs the exact same 1992 *Numerical Recipes* `ran2` + polar Box-Muller math—just wrapped in complicated 32-pixel restarts, bit-shifting, and strip-swapping. Once you apply the heavy blur needed to make blotches, all that extra "magic" averages out, leaving ordinary band-limited Gaussian noise that looks like any other blurred random field.
+
+### Technical Proof (Pre-2020 Literature Only)
 Using **strictly pre-2020 published scientific literature** (1962–2004) with zero external GitHub repositories or closed-binary assumptions, this report demonstrates two foundational facts:
 
 1. **Statistical & Spectral Equivalence (Blind Forward Synthesis):** Passing uncorrelated white Gaussian noise from the textbook 1992 *Numerical Recipes in C* `ran2` + `gasdev` generator through a 1980 Marr-Hildreth Difference-of-Gaussians (DoG) spatial bandpass filter reproduces the comparison texture's 2D spatial autocorrelation curve at **97.87%** ($r$) and its 2D log-power spectral density (PSD) & luminance histogram envelope at **94.85%**—touching zero pixels from the video.
@@ -11,14 +18,36 @@ Using **strictly pre-2020 published scientific literature** (1962–2004) with z
 
 ---
 
-## 2. Visual Benchmark Outputs
+## 2. Why `mw_addgrain_noise.py` Isn't Proof of Adobe
+
+When someone points to `mw_addgrain_noise.py` as proof that the 2014 FLIR video came from Adobe After Effects, it can sound convincing because the code looks intricate and low-level. In reality, three things are happening:
+
+### 2.1 Same Textbook Core, Wrapped in Extra Complexity
+Despite being presented as a unique After Effects fingerprint, `mw_addgrain_noise.py` uses the **exact same 1992 textbook generator** (`ran2` dual-LCG with a 32-slot Bays-Durham shuffle + Marsaglia polar Box-Muller) as the clean baseline in this repository. What makes it look "special" is the extra wrapper around it:
+* Restarting the generator every 32 pixels horizontally and every single row vertically (`64,800` 40-step warm-up loops per 1080p frame).
+* Bit-twiddling seeds with `(RandomSeed ^ F) ^ (((y + 256) << 16) | ((x + 256) & 0xFFE0) | 1)` to swap 32-pixel vertical strips across frames.
+* Scraping `float32` hex constants (`0x30000001`, `0x3F7FFFFE`) and applying a `0.5 * sqrt(...)` factor only to multiply it back by `2.0` afterward.
+
+None of that changes the basic math of what comes out: uncorrelated, zero-mean, unit-variance ($\mu = 0, \sigma = 1$) single-pixel static.
+
+### 2.2 Heavy Filtering Does the "Magic"
+On its own, `mw_addgrain_noise.py` does **not** produce the dark, mottled blotches visible in the video—it stops at raw white noise and defers the actual look to an external fitted filter (`data/addgrain_default_filter.json`). Generating 3 interleaved RGB channels per pixel gives plenty of freedom to fit channel weights and multi-tap blur kernels against a target frame after the fact.
+
+Once any white noise field is heavily blurred with a wide spatial bandpass kernel ($\sigma \approx 5\text{–}10\text{ px}$), the high-frequency 32-pixel restart seams get averaged away into smooth blotches. At that point, the texture matches our clean, continuous 1992 generator—showing that **the blotches come from blurring, not from Adobe.**
+
+### 2.3 Correlation Is Not Provenance
+Seeing blotchy gray noise that looks like blurred `Add Grain` only proves that the video contains low-frequency, band-limited luminance noise—a pattern produced by countless camera sensors, compression codecs, and standard 1992 math routines alike. It does **not** uniquely prove After Effects was used.
+
+---
+
+## 3. Visual Benchmark Outputs
 
 > **Note on Image Paths:** Place this `.md` file inside the extracted `nr1992_benchmark_outputs/` directory alongside the lossless PNG files so all relative image links render locally in any Markdown viewer, GitHub/GitLab repo, or PDF exporter.
 
-### 2.1 Complete 2×2 Benchmark Comparison Grid
+### 3.1 Complete 2×2 Benchmark Comparison Grid
 ![2x2 Benchmark Comparison Grid](benchmark_comparison_grid.png)
 
-### 2.2 Individual 1:1 Viewport Outputs ($912 \times 668$)
+### 3.2 Individual 1:1 Viewport Outputs ($912 \times 668$)
 
 | Stage / Output | Lossless Render ($912 \times 668$) | Quantitative Benchmark |
 |---|---|---|
@@ -30,9 +59,9 @@ Using **strictly pre-2020 published scientific literature** (1962–2004) with z
 
 ---
 
-## 3. Architectural Comparison: Reverse-Engineered Binary Wrapper vs. Clean 1992 Textbook Baseline
+## 4. Architectural Comparison: Reverse-Engineered Binary Wrapper vs. Clean 1992 Textbook Baseline
 
-| Architecture & Mathematical Component | Reverse-Engineered Binary Wrapper (2026 Repo Claim) | Clean Pre-2020 Textbook Baseline (`NumericalRecipes1992`) |
+| Architecture & Mathematical Component | Reverse-Engineered Binary Wrapper (`mw_addgrain_noise.py`) | Clean Pre-2020 Textbook Baseline (`NumericalRecipes1992`) |
 |---|---|---|
 | **Code & Mathematical Provenance** | Single-source Python/C scripts claiming x86-64 disassembly of a closed-source 2026 After Effects `Add Grain` binary. Not published or verified by Adobe or Visual Infinity. | Strictly verbatim from Press et al., *Numerical Recipes in C* (2nd Ed., 1992, §7.1–7.2, pp. 282–290) + Marr & Hildreth (1980) DoG + Telea (2004) PDE inpainting. |
 | **PRNG State Progression** | **Hard-restarts `ran2` every 32 pixels horizontally and every scanline vertically.** A $1920\times1080$ frame runs $64,800$ separate 40-step `ran2` warm-up tables instead of advancing a continuous sequence. | **Single continuous PRNG state** initialized once (`idum = -1992`), advancing sequentially across all pixels ($\text{height} \times \text{width}$) as L'Ecuyer (1988) designed. |
@@ -48,7 +77,7 @@ Raw `ran2` + `gasdev` outputs **uncorrelated, single-pixel white Gaussian noise*
 
 ---
 
-## 4. Complete Self-Contained Pre-2020 Source Code (`nr1992_grain_pipeline.py`)
+## 5. Complete Self-Contained Pre-2020 Source Code (`nr1992_grain_pipeline.py`)
 
 ```python
 import math
@@ -234,7 +263,7 @@ if __name__ == "__main__":
 
 ---
 
-## 5. Primary Academic & Historical Sources (All Pre-2020)
+## 6. Primary Academic & Historical Sources (All Pre-2020)
 
 1. **Marsaglia, G. (1962).** *"Improving the Polar Method for Generating a Pair of Random Normal Variables."* Boeing Scientific Research Laboratories Report D1-82-0203; also summarized in **Marsaglia, G., & Bray, T. A. (1964)**, *"A Convenient Method for Generating Normal Variables,"* *SIAM Review*, 6(3), 260–264. (Origin of the polar rejection Box-Muller transform implemented in `gasdev`).
 2. **Bays, C., & Durham, S. D. (1976).** *"Improving a Poor Random Number Generator."* *ACM Transactions on Mathematical Software (TOMS)*, 2(1), 59–64. (Origin of the 32-entry shuffle table `iv[32]` used to break sequential LCG correlations).
